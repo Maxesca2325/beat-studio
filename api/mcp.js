@@ -1,0 +1,156 @@
+// Beat Studio MCP server — Streamable HTTP JSON-RPC, stateless, token-authenticated.
+// Token: Vercel env var BEAT_STUDIO_MCP_TOKEN. Never hardcode it.
+import { GENRES, TRACKS, SCALES, PROGRESSIONS, NOTE_NAMES, newProject, generateBeat, ensureProject, syncMelodicPatterns, projectToMidi, guidelines } from '../lib/beat.js';
+
+const projectSchema = { type:'object', description:'Projet Beat Studio complet (JSON). Chaque outil le renvoie mis à jour : conserve-le et renvoie-le à l’appel suivant.', additionalProperties:true };
+
+const TOOLS = [
+  { name:'get_beat_guidelines', description:'Contexte musical mondial de Beat Studio : règles par genre/région/ambiance, structure, qualité sonore. À appeler avant de créer un beat.',
+    inputSchema:{type:'object',properties:{genre:{type:'string'},region:{type:'string'},mood:{type:'string'}}} },
+  { name:'list_genres', description:'Liste les genres mondiaux supportés avec BPM, gamme, swing et codes.',
+    inputSchema:{type:'object',properties:{}} },
+  { name:'list_presets', description:'Liste les pistes et leurs presets de sons.',
+    inputSchema:{type:'object',properties:{}} },
+  { name:'create_beat_project', description:'Crée un projet de beat (avec génération initiale) et renvoie le projet JSON complet.',
+    inputSchema:{type:'object',properties:{title:{type:'string'},genre:{type:'string'},region:{type:'string'},bpm:{type:'number'},key:{type:'number',description:'0=C … 11=B'},scale:{type:'string'},mood:{type:'string'},progression:{type:'string'},energy:{type:'number'},complexity:{type:'number'},seed:{type:'number'}}} },
+  { name:'generate_beat', description:'(Re)génère tout le beat du projet selon ses règles de genre/tonalité/énergie.',
+    inputSchema:{type:'object',properties:{project:projectSchema,seed:{type:'number'}},required:['project']} },
+  { name:'set_genre', description:'Change le genre du projet (adapte BPM/gamme/swing/région) et régénère.',
+    inputSchema:{type:'object',properties:{project:projectSchema,genre:{type:'string'},seed:{type:'number'}},required:['project','genre']} },
+  { name:'set_bpm', description:'Change le BPM du projet.',
+    inputSchema:{type:'object',properties:{project:projectSchema,bpm:{type:'number'}},required:['project','bpm']} },
+  { name:'set_key', description:'Change la tonalité (0=C … 11=B) et/ou la gamme, puis régénère les notes.',
+    inputSchema:{type:'object',properties:{project:projectSchema,key:{type:'number'},scale:{type:'string'},seed:{type:'number'}},required:['project']} },
+  { name:'regenerate_track', description:'Régénère une seule piste du projet.',
+    inputSchema:{type:'object',properties:{project:projectSchema,track:{type:'string'},seed:{type:'number'}},required:['project','track']} },
+  { name:'edit_pattern', description:'Édite le pattern 32 pas d’une piste drum (tableau de 32 vélocités 0..1).',
+    inputSchema:{type:'object',properties:{project:projectSchema,track:{type:'string'},pattern:{type:'array',items:{type:'number'}}},required:['project','track','pattern']} },
+  { name:'edit_piano_roll', description:'Remplace les notes d’une piste mélodique (bass/chords/melody/pad). Note = {step 0..31, note MIDI, len en pas, vel 0..1}.',
+    inputSchema:{type:'object',properties:{project:projectSchema,track:{type:'string'},notes:{type:'array',items:{type:'object',properties:{step:{type:'number'},note:{type:'number'},len:{type:'number'},vel:{type:'number'}},required:['step','note']}}},required:['project','track','notes']} },
+  { name:'mix_track', description:'Ajuste le mix d’une piste : vol, pan, mute, solo, preset, filter, reverb, delay.',
+    inputSchema:{type:'object',properties:{project:projectSchema,track:{type:'string'},vol:{type:'number'},pan:{type:'number'},mute:{type:'boolean'},solo:{type:'boolean'},preset:{type:'string'},filter:{type:'number'},reverb:{type:'number'},delay:{type:'number'}},required:['project','track']} },
+  { name:'export_midi', description:'Exporte le projet en MIDI multipiste (base64).',
+    inputSchema:{type:'object',properties:{project:projectSchema},required:['project']} },
+  { name:'export_wav', description:'Prépare l’export WAV : le rendu audio se fait dans le navigateur Beat Studio (WebAudio) ; renvoie le projet prêt à importer et les instructions exactes.',
+    inputSchema:{type:'object',properties:{project:projectSchema},required:['project']} },
+  { name:'export_stems', description:'Prépare l’export stems WAV par piste : rendu navigateur ; renvoie le projet et les instructions.',
+    inputSchema:{type:'object',properties:{project:projectSchema},required:['project']} },
+  { name:'list_projects', description:'MVP stateless : aucun stockage serveur. Les projets vivent côté agent/client (JSON) ou dans le navigateur (localStorage).',
+    inputSchema:{type:'object',properties:{}} },
+  { name:'get_project', description:'Valide/normalise un projet JSON et le renvoie complet.',
+    inputSchema:{type:'object',properties:{project:projectSchema},required:['project']} }
+];
+
+function textResult(text){return{content:[{type:'text',text}]}}
+function jsonResult(obj){return textResult(JSON.stringify(obj))}
+function callTool(name,args={}){
+  switch(name){
+    case 'get_beat_guidelines': return textResult(guidelines(args));
+    case 'list_genres': return jsonResult(Object.entries(GENRES).map(([id,g])=>({id,label:g.label,region:g.region,bpm:g.bpm,scale:g.scale,swing:g.swing,info:g.info})));
+    case 'list_presets': return jsonResult(TRACKS.map(t=>({id:t.id,name:t.name,type:t.type,group:t.group,presets:t.presets})));
+    case 'create_beat_project': return jsonResult(generateBeat(newProject(args),args.seed??Date.now()));
+    case 'generate_beat': return jsonResult(generateBeat(ensureProject(args.project),args.seed??Date.now()));
+    case 'set_genre': {
+      if(!GENRES[args.genre])throw new Error('Genre inconnu: '+args.genre+'. Voir list_genres.');
+      const p=ensureProject(args.project);const g=GENRES[args.genre];
+      p.genre=args.genre;p.region=g.region;p.bpm=g.bpm;p.scale=g.scale;p.swing=g.swing;
+      return jsonResult(generateBeat(p,args.seed??Date.now()));}
+    case 'set_bpm': {const p=ensureProject(args.project);p.bpm=Math.max(50,Math.min(200,+args.bpm||p.bpm));return jsonResult(p)}
+    case 'set_key': {const p=ensureProject(args.project);
+      if(args.key!==undefined)p.key=Math.max(0,Math.min(11,+args.key||0));
+      if(args.scale){if(!SCALES[args.scale])throw new Error('Gamme inconnue: '+args.scale);p.scale=args.scale}
+      return jsonResult(generateBeat(p,args.seed??Date.now()));}
+    case 'regenerate_track': {
+      if(!TRACKS.some(t=>t.id===args.track))throw new Error('Piste inconnue: '+args.track);
+      const p=ensureProject(args.project);
+      const fresh=generateBeat(JSON.parse(JSON.stringify(p)),args.seed??Date.now());
+      p.tracks[args.track]=fresh.tracks[args.track];
+      return jsonResult(syncMelodicPatterns(p));}
+    case 'edit_pattern': {
+      if(!TRACKS.some(t=>t.id===args.track))throw new Error('Piste inconnue: '+args.track);
+      const p=ensureProject(args.project);
+      p.tracks[args.track].pattern=Array.from({length:32},(_,i)=>Math.max(0,Math.min(1,+((args.pattern||[])[i])||0)));
+      return jsonResult(p);}
+    case 'edit_piano_roll': {
+      const def=TRACKS.find(t=>t.id===args.track);
+      if(!def||def.type!=='melodic')throw new Error('Piste mélodique requise (bass/chords/melody/pad): '+args.track);
+      const p=ensureProject(args.project);
+      p.tracks[args.track].notes=(args.notes||[]).map(n=>({step:Math.max(0,Math.min(31,+n.step||0)),note:Math.max(0,Math.min(127,+n.note||60)),len:Math.max(1,+n.len||2),vel:Math.max(0,Math.min(1,n.vel??0.8))}));
+      return jsonResult(syncMelodicPatterns(p));}
+    case 'mix_track': {
+      if(!TRACKS.some(t=>t.id===args.track))throw new Error('Piste inconnue: '+args.track);
+      const p=ensureProject(args.project);const tr=p.tracks[args.track];
+      for(const k of ['vol','pan','mute','solo','preset','filter','reverb','delay'])if(args[k]!==undefined)tr[k]=args[k];
+      return jsonResult(p);}
+    case 'export_midi': {
+      const p=ensureProject(args.project);const buf=projectToMidi(p);
+      return jsonResult({format:'midi',filename:(p.title||'beat').replace(/[^\w-]+/g,'-')+'.mid',mime:'audio/midi',base64:buf.toString('base64'),bytes:buf.length});}
+    case 'export_wav':
+    case 'export_stems': {
+      const p=ensureProject(args.project);
+      return jsonResult({format:name==='export_wav'?'wav':'stems-wav',render:'browser-webaudio',
+        instructions:'Ouvre https://beat-studio-ruddy.vercel.app/, importe ce projet JSON (Import JSON), puis clique Export WAV'+(name==='export_stems'?' / Stems':'')+'. Le rendu navigateur applique compression, limiteur et normalisation anti-clipping.',
+        project:p});}
+    case 'list_projects': return jsonResult({storage:'stateless',projects:[],note:'Aucun stockage serveur au MVP : conserve le projet JSON côté agent, ou sauvegarde-le dans le navigateur Beat Studio (localStorage).'});
+    case 'get_project': return jsonResult(ensureProject(args.project));
+    default: throw new Error('Outil inconnu: '+name);
+  }
+}
+
+function authorized(req){
+  const expected=process.env.BEAT_STUDIO_MCP_TOKEN;
+  if(!expected)return null; // not configured
+  const auth=req.headers.authorization||'';
+  const bearer=auth.startsWith('Bearer ')?auth.slice(7):'';
+  let queryToken='';
+  try{queryToken=new URL(req.url,'http://x').searchParams.get('token')||''}catch{}
+  const given=bearer||queryToken||req.headers['x-mcp-token']||'';
+  if(given.length!==expected.length)return false;
+  let diff=0;for(let i=0;i<expected.length;i++)diff|=given.charCodeAt(i)^expected.charCodeAt(i);
+  return diff===0;
+}
+
+export default async function handler(req,res){
+  res.setHeader('Access-Control-Allow-Origin','*');
+  res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version');
+  res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
+  if(req.method==='OPTIONS')return res.status(204).end();
+  if(req.method==='GET'){
+    return res.status(200).json({name:'beat-studio-mcp',version:'1.0.0',transport:'streamable-http',
+      auth:'Bearer token (env BEAT_STUDIO_MCP_TOKEN) or ?token=',tools:TOOLS.map(t=>t.name)});
+  }
+  if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
+  const auth=authorized(req);
+  if(auth===null)return res.status(503).json({error:'MCP token not configured: set BEAT_STUDIO_MCP_TOKEN in Vercel environment variables.'});
+  if(!auth)return res.status(401).json({error:'Unauthorized: Bearer token required.'});
+  let body=req.body;
+  if(typeof body==='string'){try{body=JSON.parse(body)}catch{return res.status(400).json({error:'Invalid JSON'})}}
+  const messages=Array.isArray(body)?body:[body];
+  const replies=[];
+  for(const msg of messages){
+    if(!msg||msg.jsonrpc!=='2.0')continue;
+    const {id,method,params}=msg;
+    try{
+      if(method==='initialize'){
+        replies.push({jsonrpc:'2.0',id,result:{protocolVersion:params?.protocolVersion||'2025-03-26',
+          capabilities:{tools:{}},serverInfo:{name:'beat-studio',version:'1.0.0'},
+          instructions:'Beat Studio : studio instrumental mondial pilotable par agent. Appelle get_beat_guidelines avant de créer un beat. Projet stateless : conserve et renvoie le JSON complet à chaque appel.'}});
+      }else if(method==='notifications/initialized'||method?.startsWith('notifications/')){
+        // no reply
+      }else if(method==='ping'){
+        replies.push({jsonrpc:'2.0',id,result:{}});
+      }else if(method==='tools/list'){
+        replies.push({jsonrpc:'2.0',id,result:{tools:TOOLS}});
+      }else if(method==='tools/call'){
+        try{replies.push({jsonrpc:'2.0',id,result:callTool(params?.name,params?.arguments||{})})}
+        catch(e){replies.push({jsonrpc:'2.0',id,result:{content:[{type:'text',text:'Erreur: '+e.message}],isError:true}})}
+      }else if(id!==undefined){
+        replies.push({jsonrpc:'2.0',id,error:{code:-32601,message:'Method not found: '+method}});
+      }
+    }catch(e){
+      if(id!==undefined)replies.push({jsonrpc:'2.0',id,error:{code:-32603,message:e.message}});
+    }
+  }
+  if(replies.length===0)return res.status(202).end();
+  return res.status(200).json(Array.isArray(body)?replies:replies[0]);
+}

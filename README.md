@@ -1,0 +1,80 @@
+# Beat Studio
+
+Studio instrumental mondial créé pour Maxime. L'outil ne contient pas d'IA fermée : les règles musicales, genres, grooves et contrôles qualité vivent dans l'outil. Un agent externe pourra le piloter plus tard via MCP avec le même modèle de projet JSON.
+
+## Ouvrir
+
+Option simple : ouvrir `index.html` dans un navigateur moderne.
+
+Option serveur local :
+
+```bash
+cd ~/workspace/beat-studio
+python3 -m http.server 8765
+```
+
+Puis ouvrir `http://localhost:8765`.
+
+## Fonctionnalités MVP
+
+- Projet : titre, genre, région/culture, tonalité, gamme, ambiance, progression, BPM, énergie, complexité, swing, humanisation, volume master.
+- Genres mondiaux : trap, drill, boom bap, R&B, pop, konpa, dancehall, afrobeat, amapiano, reggaeton/dembow, house/afro house, lo-fi, cinématique, K-pop, arab pop/mahraganat, Bollywood pop.
+- Arrangement : intro, couplet, refrain/hook, drop, outro, mesures, intensité, coupure de groupes par section.
+- Séquenceur 32 pas : kick, snare/clap, hi-hat fermé/ouvert, percussions, 808/basse, accords, mélodie, pad/arpège, FX.
+- Piano-roll lite pour basse, accords, mélodie et pad, avec gamme mise en valeur et octave.
+- Génération par règles : drums de genre, basse accordée, accords en voicings, mélodie avec silences de phrase, variations, régénération par piste.
+- Mixeur : preset son, volume, panoramique, filtre/EQ, reverb send, delay send, mute, solo.
+- Exports : WAV complet normalisé, stems WAV par piste, MIDI multipiste, projet JSON, import JSON.
+- Sauvegarde locale navigateur et brief JSON copiable pour agent IA / futur MCP.
+
+## Risque principal contourné : son amateur ou trop IA
+
+Le MVP priorise la qualité sonore sans samples externes :
+
+- Drums en couches : transitoire, corps, queue, bruit filtré.
+- Kick avec chute de pitch, clic contrôlé et corps grave.
+- Snare/clap superposés selon preset.
+- 808 accordée à la tonalité, glide entre notes, saturation douce, harmonique de présence.
+- Vélocités variées, swing par genre, humanisation temporelle.
+- Accords en voicings ouverts, pad détuné filtré, mélodie avec rests et phrases question/réponse.
+- Ducking type sidechain : la musique baisse légèrement quand le kick frappe.
+- Reverb convolutive et delay synchronisé au tempo.
+- Filtre/EQ par piste, presets son par piste.
+- Master : compression musicale, limiteur, normalisation de crête à l'export pour éviter le clipping.
+
+Limite honnête : des synthèses WebAudio propres ne remplacent pas encore une vraie bibliothèque de samples premium. La roadmap qualité est donc : samples libres de droits vérifiés, one-shots drums par genre, instruments multisamplés, presets de mix par genre, analyse loudness LUFS, et comparaison A/B avec références commerciales.
+
+## Roadmap MCP
+
+Outils prévus pour le serveur MCP :
+
+- `get_project`
+- `generate_beat`
+- `set_genre`
+- `edit_pattern`
+- `edit_notes`
+- `set_arrangement`
+- `set_mixer`
+- `export_wav`
+- `export_midi`
+- `export_stems`
+- `get_music_guidelines`
+
+Le contexte MCP devra servir les codes par genre, pays, culture, structure, harmonie, groove, mixage et règles anti-amateur, comme Stak sert le contexte design.
+
+## Licence et droits
+
+Les sons du MVP sont synthétisés dans le navigateur. Avant de vendre ou distribuer un beat, vérifie les droits de tout sample externe ajouté, les licences des presets et les règles des plateformes.
+
+## Serveur MCP
+
+Beat Studio expose un serveur MCP (Streamable HTTP, JSON-RPC) :
+
+- URL : `https://beat-studio-ruddy.vercel.app/mcp`
+- Auth : token Bearer. Le token vit uniquement dans la variable d'environnement Vercel `BEAT_STUDIO_MCP_TOKEN` — jamais dans le code, jamais dans le chat.
+- Pour le récupérer / le définir : Vercel → projet `beat-studio` → Settings → Environment Variables → `BEAT_STUDIO_MCP_TOKEN`. Ensuite, connecte l'agent via le flux de connexion sécurisé avec l'URL MCP et ce token.
+- Projet stateless : chaque outil reçoit et renvoie le projet JSON complet ; l'agent le conserve entre les appels.
+
+Outils MCP : `get_beat_guidelines`, `list_genres`, `list_presets`, `create_beat_project`, `generate_beat`, `set_genre`, `set_bpm`, `set_key`, `regenerate_track`, `edit_pattern`, `edit_piano_roll`, `mix_track`, `export_midi`, `export_wav`, `export_stems`, `list_projects`, `get_project`.
+
+Limites MVP : export MIDI réel côté serveur ; export WAV/stems rendu dans le navigateur (WebAudio, limiteur + normalisation), l'outil MCP renvoie le projet prêt à importer et les instructions. Aucun stockage serveur de projets pour l'instant.
