@@ -21,13 +21,15 @@ label{display:block;color:var(--muted);font-size:12px;margin:10px 0 5px}select,i
 .sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.section{background:#14161c;border:1px solid var(--line);border-radius:12px;padding:12px}.section h3{margin:0 0 8px}.check{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px;margin:5px 0}.check input{accent-color:var(--accent)}
 textarea{width:100%;min-height:180px;background:#111318;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
 .badge{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:4px 8px;color:var(--muted);font-size:12px;margin:2px}.status{min-height:22px;color:var(--accent2);font-size:13px}
-@media(max-width:900px){main{grid-template-columns:1fr;padding:10px}header{align-items:flex-start;flex-direction:column}.transport{justify-content:flex-start}.grid3{grid-template-columns:1fr}.brand h1{font-size:21px}}
+.hidden{display:none!important}.home{max-width:1180px;margin:auto;padding:34px 18px 54px}.home-intro{max-width:760px;margin:18px 0 28px}.home-intro h2{font-size:42px;line-height:1.05;margin:0 0 14px;letter-spacing:-.02em}.home-intro p{color:var(--muted);font-size:17px;line-height:1.55;margin:0}.home-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:26px 0}.home-action{text-align:left;padding:20px;min-height:132px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}.home-action strong{display:block;font-size:19px;margin-bottom:8px}.home-action span{color:var(--muted);line-height:1.45}.home-action.primary-action{background:var(--accent);color:#17130a;border-color:var(--accent)}.home-action.primary-action span{color:#4b3d16}.home-grid{display:grid;grid-template-columns:1fr 1.6fr;gap:16px;align-items:start}.saved-list{display:grid;gap:9px}.saved-item{width:100%;text-align:left;display:flex;justify-content:space-between;gap:12px;align-items:center}.saved-item small{color:var(--muted)}.template-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.template-card{text-align:left;padding:15px;background:#14161c}.template-card strong{display:block;margin-bottom:5px}.template-card span{color:var(--muted);font-size:12px;line-height:1.4}.home-status{min-height:24px;color:var(--accent2)}
+@media(max-width:900px){.home{padding:22px 12px 40px}.home-intro h2{font-size:32px}.home-actions,.home-grid{grid-template-columns:1fr}.home-action{min-height:auto}{main{grid-template-columns:1fr;padding:10px}header{align-items:flex-start;flex-direction:column}.transport{justify-content:flex-start}.grid3{grid-template-columns:1fr}.brand h1{font-size:21px}}
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><h1>Beat Studio</h1><p>Studio instrumental mondial, pilotable à la main et prêt pour MCP</p></div>
-  <div class="transport">
+  <div class="transport hidden" id="transport">
+    <button id="homeBtn">Accueil</button>
     <button id="playBtn" class="primary">Lecture</button>
     <button id="stopBtn">Stop</button>
     <button id="metroBtn">Métronome</button>
@@ -35,7 +37,30 @@ textarea{width:100%;min-height:180px;background:#111318;color:var(--text);border
     <span id="position" class="muted">Intro · mesure 1 · pas 1</span>
   </div>
 </header>
-<main>
+<section id="homeScreen" class="home" aria-labelledby="homeTitle">
+  <div class="home-intro">
+    <h2 id="homeTitle">Commence un nouveau beat</h2>
+    <p>Choisis comment démarrer. Aucun projet n’est ouvert tant que tu n’as pas fait un choix.</p>
+  </div>
+  <div class="home-actions">
+    <button id="newProjectBtn" class="home-action primary-action"><strong>Nouveau projet</strong><span>Créer un beat vierge et ouvrir le studio.</span></button>
+    <button id="openSavedBtn" class="home-action"><strong>Ouvrir un projet sauvegardé</strong><span>Retrouver un projet enregistré dans ce navigateur.</span></button>
+    <label class="home-action" style="cursor:pointer"><strong>Importer JSON</strong><span>Ouvrir un projet Beat Studio depuis un fichier.</span><input id="homeImportJson" type="file" accept="application/json" hidden></label>
+  </div>
+  <p id="homeStatus" class="home-status"></p>
+  <div class="home-grid">
+    <section class="panel" id="savedPanel">
+      <h2>Projets sauvegardés</h2>
+      <div id="homeSavedProjects" class="saved-list"></div>
+    </section>
+    <section class="panel">
+      <h2>Commencer par un genre</h2>
+      <p class="muted">Un modèle règle le tempo, la gamme, le groove et les pistes de départ. Tout reste modifiable.</p>
+      <div id="genreTemplates" class="template-grid"></div>
+    </section>
+  </div>
+</section>
+<main id="editorScreen" class="hidden">
 <aside>
   <section class="panel">
     <h2>Projet</h2>
@@ -246,7 +271,19 @@ function exportMidi(){const ppq=480,stepTicks=ppq/4;const tracks=[];const drumNo
 let data=[];const name=[...def.name].map(c=>c.charCodeAt(0));data.push(0,0xff,0x03,name.length,...name);let last=0;const msgs=[];events.forEach(e=>{msgs.push({tick:e.tick,bytes:[0x90|(def.type==='drum'?9:idx%15),e.note,clamp(e.vel,1,127)]});msgs.push({tick:e.tick+e.len,bytes:[0x80|(def.type==='drum'?9:idx%15),e.note,0]})});msgs.sort((a,b)=>a.tick-b.tick);msgs.forEach(m=>{data.push(...vlq(m.tick-last),...m.bytes);last=m.tick});data.push(0,0xff,0x2f,0);tracks.push(data)});
 const header=[0x4d,0x54,0x68,0x64,0,0,0,6,0,1,(tracks.length>>8)&255,tracks.length&255,(ppq>>8)&255,ppq&255];const chunks=[new Uint8Array(header)];tracks.forEach(data=>{chunks.push(new Uint8Array([0x4d,0x54,0x72,0x6b,(data.length>>>24)&255,(data.length>>>16)&255,(data.length>>>8)&255,data.length&255]));chunks.push(new Uint8Array(data))});downloadBlob(new Blob(chunks,{type:'audio/midi'}),safeName(project.title)+'.mid');setStatus('MIDI exporté avec pistes séparées.')}
 function refreshSavedList(){const raw=localStorage.getItem('beatStudioProjects');const list=raw?JSON.parse(raw):{};$('savedProjects').innerHTML=Object.keys(list).map(k=>`<option>${k}</option>`).join('')||'<option>Aucun projet sauvé</option>'}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function savedProjects(){try{return JSON.parse(localStorage.getItem('beatStudioProjects')||'{}')}catch{return{}}}
+function renderHome(){const list=savedProjects();const names=Object.keys(list);$('homeSavedProjects').innerHTML=names.length?names.map(name=>{const p=list[name]||{};const genre=GENRES[p.genre]?.label||p.genre||'Beat';return `<button class="saved-item" data-open-saved="${escapeHtml(name)}"><span>${escapeHtml(name)}</span><small>${escapeHtml(genre)}${p.bpm?' · '+escapeHtml(p.bpm)+' BPM':''}</small></button>`}).join(''):'<p class="muted">Aucun projet sauvegardé dans ce navigateur pour le moment.</p>';
+document.querySelectorAll('[data-open-saved]').forEach(btn=>btn.onclick=()=>{const p=savedProjects()[btn.dataset.openSaved];if(p)openEditor(p,false,'Projet sauvegardé ouvert.')});
+$('genreTemplates').innerHTML=Object.entries(GENRES).map(([id,g])=>`<button class="template-card" data-genre-template="${id}"><strong>${g.label}</strong><span>${g.region} · ${g.bpm} BPM<br>${g.info}</span></button>`).join('');
+document.querySelectorAll('[data-genre-template]').forEach(btn=>btn.onclick=()=>{const g=GENRES[btn.dataset.genreTemplate];const p=newProject();p.genre=btn.dataset.genreTemplate;p.region=g.region;p.bpm=g.bpm;p.scale=g.scale;p.swing=g.swing;p.title='Nouveau beat '+g.label;openEditor(p,true,'Modèle '+g.label+' ouvert.')})}
+function showHome(){stopPlayback();$('homeScreen').classList.remove('hidden');$('editorScreen').classList.add('hidden');$('transport').classList.add('hidden');renderHome();window.scrollTo({top:0,behavior:'smooth'})}
+function openEditor(nextProject,generate=false,message='Projet ouvert.'){project=nextProject;$('homeScreen').classList.add('hidden');$('editorScreen').classList.remove('hidden');$('transport').classList.remove('hidden');if(generate)generateBeat();else renderAll();setStatus(message);window.scrollTo({top:0,behavior:'smooth'})}
 function bind(){fillSelect('genre',Object.entries(GENRES).map(([v,g])=>[v,g.label]),project.genre);fillSelect('region',REGIONS.map(r=>[r,r]),project.region);fillSelect('key',NOTE_NAMES.map((n,i)=>[i,n]),project.key);fillSelect('scale',Object.entries(SCALE_LABELS),project.scale);fillSelect('progression',Object.keys(PROGRESSIONS).map(p=>[p,p]),project.progression);fillSelect('pianoTrack',TRACKS.filter(t=>t.type==='melodic').map(t=>[t.id,t.name]),'melody');
+$('newProjectBtn').onclick=()=>openEditor(newProject(),true,'Nouveau projet créé.');
+$('openSavedBtn').onclick=()=>{renderHome();$('savedPanel').scrollIntoView({behavior:'smooth',block:'start'});if(!Object.keys(savedProjects()).length)$('homeStatus').textContent='Aucun projet sauvegardé dans ce navigateur pour le moment.'};
+$('homeBtn').onclick=showHome;
+$('homeImportJson').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{openEditor(JSON.parse(await file.text()),false,'Projet JSON importé.')}catch{$('homeStatus').textContent='Ce fichier JSON ne peut pas être ouvert.'}e.target.value=''};
 const sync=()=>{project.title=$('title').value;project.region=$('region').value;project.key=+$('key').value;project.scale=$('scale').value;project.mood=$('mood').value;project.progression=$('progression').value;project.bpm=+$('bpm').value;project.energy=+$('energy').value;project.complexity=+$('complexity').value;project.swing=+$('swing').value;project.humanize=+$('humanize').value;project.master=+$('master').value;renderControls();renderPiano();renderBrief();refreshLiveNodes()};
 ['title','region','key','scale','mood','progression','bpm','energy','complexity','swing','humanize','master'].forEach(id=>$(id).addEventListener('input',sync));
 $('genre').addEventListener('change',()=>{project.genre=$('genre').value;const g=GENRES[project.genre];project.bpm=g.bpm;project.scale=g.scale;project.swing=g.swing;project.region=g.region;generateBeat()});
@@ -255,15 +292,15 @@ $('playBtn').onclick=()=>playing?pausePlayback():startPlayback();$('stopBtn').on
 $('regenTrackBtn').onclick=()=>regenerateTrack(selectedTrack);$('clearTrackBtn').onclick=()=>{const tr=project.tracks[selectedTrack];tr.pattern=Array(32).fill(0);tr.notes=[];renderAll()};$('duplicateBtn').onclick=()=>{TRACKS.forEach(def=>{const tr=project.tracks[def.id];if(def.type==='drum')tr.pattern=tr.pattern.map((v,i)=>i<16?v:tr.pattern[i-16]);else{const first=tr.notes.filter(n=>n.step<16);tr.notes=[...first,...first.map(n=>({...n,step:n.step+16}))]}});syncMelodicPatterns();renderAll()};
 const shift=dir=>{const tr=project.tracks[selectedTrack];tr.pattern=tr.pattern.map((_,i)=>tr.pattern[(i-dir+32)%32]);tr.notes.forEach(n=>n.step=(n.step+dir+32)%32);syncMelodicPatterns();renderAll()};$('shiftLeftBtn').onclick=()=>shift(-1);$('shiftRightBtn').onclick=()=>shift(1);
 $('pianoTrack').onchange=renderPiano;$('octaveDownBtn').onclick=()=>{pianoOctave=clamp(pianoOctave-1,-2,2);renderPiano()};$('octaveUpBtn').onclick=()=>{pianoOctave=clamp(pianoOctave+1,-2,2);renderPiano()};
-$('saveBtn').onclick=()=>{const list=JSON.parse(localStorage.getItem('beatStudioProjects')||'{}');list[project.title]=project;localStorage.setItem('beatStudioProjects',JSON.stringify(list));refreshSavedList();setStatus('Projet sauvé dans ce navigateur.')};
-$('loadBtn').onclick=()=>{const list=JSON.parse(localStorage.getItem('beatStudioProjects')||'{}');const p=list[$('savedProjects').value];if(p){project=p;renderAll();setStatus('Projet chargé.')}};
-$('deleteSaveBtn').onclick=()=>{const list=JSON.parse(localStorage.getItem('beatStudioProjects')||'{}');delete list[$('savedProjects').value];localStorage.setItem('beatStudioProjects',JSON.stringify(list));refreshSavedList()};
+$('saveBtn').onclick=()=>{const list=JSON.parse(localStorage.getItem('beatStudioProjects')||'{}');list[project.title]=project;localStorage.setItem('beatStudioProjects',JSON.stringify(list));refreshSavedList();renderHome();setStatus('Projet sauvé dans ce navigateur.')};
+$('loadBtn').onclick=()=>{const list=JSON.parse(localStorage.getItem('beatStudioProjects')||'{}');const p=list[$('savedProjects').value];if(p)openEditor(p,false,'Projet chargé.')};
+$('deleteSaveBtn').onclick=()=>{const list=JSON.parse(localStorage.getItem('beatStudioProjects')||'{}');delete list[$('savedProjects').value];localStorage.setItem('beatStudioProjects',JSON.stringify(list));refreshSavedList();renderHome()};
 $('exportWavBtn').onclick=async()=>{setStatus('Rendu WAV en cours, normalisation anti-clipping...');const buffer=await renderOffline();downloadBlob(bufferToWav(buffer),safeName(project.title)+'.wav');setStatus('WAV exporté, crête normalisée sous 0 dBFS.')};
 $('exportStemsBtn').onclick=async()=>{setStatus('Rendu des stems...');for(const def of TRACKS){const buffer=await renderOffline(def.id);downloadBlob(bufferToWav(buffer),safeName(project.title)+'-'+def.id+'.wav')}setStatus('Stems WAV exportés piste par piste.')};
 $('exportMidiBtn').onclick=exportMidi;$('exportJsonBtn').onclick=()=>downloadBlob(new Blob([JSON.stringify(project,null,2)],{type:'application/json'}),safeName(project.title)+'.json');
-$('importJson').onchange=async e=>{const file=e.target.files[0];if(!file)return;project=JSON.parse(await file.text());renderAll();setStatus('Projet JSON importé.')};
+$('importJson').onchange=async e=>{const file=e.target.files[0];if(!file)return;openEditor(JSON.parse(await file.text()),false,'Projet JSON importé.')};
 $('copyBriefBtn').onclick=async()=>{await navigator.clipboard.writeText($('aiBrief').value);setStatus('Brief IA copié.')};$('refreshBriefBtn').onclick=renderBrief}
-project=newProject();bind();generateBeat(20261215);
+project=newProject();bind();showHome();
 </script>
 </body>
 </html>
