@@ -79,6 +79,20 @@ textarea{width:100%;min-height:180px;background:#111318;color:var(--text);border
           <button id="clearTokenBtn" type="button">Effacer de l’écran</button>
         </div>
         <p id="mcpTokenStatus" class="status" aria-live="polite"></p>
+        <label for="oauthClientId">OAuth Gemini — ID client</label>
+        <div class="copy-row">
+          <input id="oauthClientId" type="text" readonly value="beat-studio-gemini">
+          <button id="copyOauthClientIdBtn" type="button">Copier l’ID</button>
+        </div>
+        <label for="oauthClientSecret">OAuth Gemini — code secret du client</label>
+        <div class="copy-row">
+          <input id="oauthClientSecret" type="text" readonly placeholder="Clique sur Générer le secret OAuth" autocomplete="off" spellcheck="false">
+          <button id="copyOauthSecretBtn" type="button">Copier le secret</button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button id="generateOauthSecretBtn" class="primary" type="button">Générer le secret OAuth</button>
+          <button id="clearOauthSecretBtn" type="button">Effacer de l’écran</button>
+        </div>
       </div>
       <div>
         <p class="token-note">Ne mets jamais cette clé dans le chat. La même valeur doit être dans Vercel et dans la page de connexion sécurisée de Lucas.</p>
@@ -89,6 +103,7 @@ textarea{width:100%;min-height:180px;background:#111318;color:var(--text);border
           <li>Redéploie Beat Studio sur Vercel.</li>
           <li>Colle la même clé dans la page de connexion sécurisée de Lucas, avec l’URL MCP ci-contre.</li>
         </ol>
+        <p class="token-note">Pour Gemini : génère le secret OAuth ci-contre, mets-le dans Vercel comme <strong>BEAT_STUDIO_OAUTH_CLIENT_SECRET</strong>, redéploie, puis dans Gemini colle l’URL MCP, l’ID client <strong>beat-studio-gemini</strong> et le même secret. L’URI de redirection copiée depuis Gemini est acceptée automatiquement pour ce client. À l’écran d’autorisation Beat Studio, entre ton token MCP actuel comme code d’approbation propriétaire.</p>
       </div>
     </div>
   </section>
@@ -323,6 +338,10 @@ $('generateTokenBtn').onclick=()=>{$('mcpToken').value=generateBearerToken();$('
 $('copyMcpTokenBtn').onclick=()=>copyTextField('mcpToken','Bearer token copié. Ne le mets pas dans le chat.');
 $('copyMcpUrlBtn').onclick=()=>copyTextField('mcpUrl','URL MCP copiée.');
 $('clearTokenBtn').onclick=()=>{$('mcpToken').value='';$('mcpTokenStatus').textContent='Clé effacée de l’écran. Elle n’a pas été stockée par Beat Studio.'};
+$('generateOauthSecretBtn').onclick=()=>{$('oauthClientSecret').value=generateBearerToken().replace(/^bs_/,'bs_oauth_');$('mcpTokenStatus').textContent='Secret OAuth généré. Mets-le dans Vercel comme BEAT_STUDIO_OAUTH_CLIENT_SECRET, redéploie, puis colle le même secret dans Gemini.';$('oauthClientSecret').focus();$('oauthClientSecret').select()};
+$('copyOauthSecretBtn').onclick=()=>copyTextField('oauthClientSecret','Secret OAuth copié. Ne le mets pas dans le chat.');
+$('copyOauthClientIdBtn').onclick=()=>copyTextField('oauthClientId','ID client OAuth copié.');
+$('clearOauthSecretBtn').onclick=()=>{$('oauthClientSecret').value='';$('mcpTokenStatus').textContent='Secret OAuth effacé de l’écran. Il n’a pas été stocké par Beat Studio.'};
 const sync=()=>{project.title=$('title').value;project.region=$('region').value;project.key=+$('key').value;project.scale=$('scale').value;project.mood=$('mood').value;project.progression=$('progression').value;project.bpm=+$('bpm').value;project.energy=+$('energy').value;project.complexity=+$('complexity').value;project.swing=+$('swing').value;project.humanize=+$('humanize').value;project.master=+$('master').value;renderControls();renderPiano();renderBrief();refreshLiveNodes()};
 ['title','region','key','scale','mood','progression','bpm','energy','complexity','swing','humanize','master'].forEach(id=>$(id).addEventListener('input',sync));
 $('genre').addEventListener('change',()=>{project.genre=$('genre').value;const g=GENRES[project.genre];project.bpm=g.bpm;project.scale=g.scale;project.swing=g.swing;project.region=g.region;generateBeat()});

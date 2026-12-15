@@ -1,5 +1,6 @@
-// Beat Studio MCP server — Streamable HTTP JSON-RPC, stateless, token-authenticated.
-// Token: Vercel env var BEAT_STUDIO_MCP_TOKEN. Never hardcode it.
+// Beat Studio MCP server — Streamable HTTP JSON-RPC, stateless.
+// Auth: static bearer for Lucas (BEAT_STUDIO_MCP_TOKEN) or OAuth 2.1 access tokens for Gemini.
+import { OAUTH_SCOPE, publicOrigin, verifyAccessToken } from '../lib/oauth.js';
 import { GENRES, TRACKS, SCALES, PROGRESSIONS, NOTE_NAMES, newProject, generateBeat, ensureProject, syncMelodicPatterns, projectToMidi, guidelines, traditionsFor, mixPresetsFor, sampleBankFor, applyMixPreset } from '../lib/beat.js';
 
 const projectSchema = { type:'object', description:'Projet Beat Studio complet (JSON). Chaque outil le renvoie mis à jour : conserve-le et renvoie-le à l’appel suivant.', additionalProperties:true };
@@ -111,15 +112,20 @@ function callTool(name,args={}){
 
 function authorized(req){
   const expected=process.env.BEAT_STUDIO_MCP_TOKEN;
-  if(!expected)return null; // not configured
+  if(!expected)return null;
   const auth=req.headers.authorization||'';
   const bearer=auth.startsWith('Bearer ')?auth.slice(7):'';
-  let queryToken='';
-  try{queryToken=new URL(req.url,'http://x').searchParams.get('token')||''}catch{}
-  const given=bearer||queryToken||req.headers['x-mcp-token']||'';
-  if(given.length!==expected.length)return false;
-  let diff=0;for(let i=0;i<expected.length;i++)diff|=given.charCodeAt(i)^expected.charCodeAt(i);
-  return diff===0;
+  const given=bearer||req.headers['x-mcp-token']||'';
+  if(given.length===expected.length){
+    let diff=0;for(let i=0;i<expected.length;i++)diff|=given.charCodeAt(i)^expected.charCodeAt(i);
+    if(diff===0)return true;
+  }
+  return Boolean(bearer && verifyAccessToken(req,bearer));
+}
+function unauthorized(req,res){
+  const metadata=`${publicOrigin(req)}/.well-known/oauth-protected-resource/mcp`;
+  res.setHeader('WWW-Authenticate','Bearer '+"resource_metadata=\""+metadata+'\", scope=\"'+OAUTH_SCOPE+'\"');
+  return res.status(401).json({error:'Unauthorized: bearer or OAuth access token required.'});
 }
 
 export default async function handler(req,res){
@@ -127,14 +133,14 @@ export default async function handler(req,res){
   res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version');
   res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
   if(req.method==='OPTIONS')return res.status(204).end();
-  if(req.method==='GET'){
-    return res.status(200).json({name:'beat-studio-mcp',version:'1.0.0',transport:'streamable-http',
-      auth:'Bearer token (env BEAT_STUDIO_MCP_TOKEN) or ?token=',tools:TOOLS.map(t=>t.name)});
-  }
-  if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
   const auth=authorized(req);
   if(auth===null)return res.status(503).json({error:'MCP token not configured: set BEAT_STUDIO_MCP_TOKEN in Vercel environment variables.'});
-  if(!auth)return res.status(401).json({error:'Unauthorized: Bearer token required.'});
+  if(!auth)return unauthorized(req,res);
+  if(req.method==='GET'){
+    return res.status(200).json({name:'beat-studio-mcp',version:'1.0.0',transport:'streamable-http',
+      auth:'Static bearer (Lucas) or OAuth 2.1 access token (Gemini)',tools:TOOLS.map(t=>t.name)});
+  }
+  if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
   let body=req.body;
   if(typeof body==='string'){try{body=JSON.parse(body)}catch{return res.status(400).json({error:'Invalid JSON'})}}
   const messages=Array.isArray(body)?body:[body];
