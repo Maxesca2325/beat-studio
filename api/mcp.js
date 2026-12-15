@@ -1,6 +1,6 @@
 // Beat Studio MCP server — Streamable HTTP JSON-RPC, stateless, token-authenticated.
 // Token: Vercel env var BEAT_STUDIO_MCP_TOKEN. Never hardcode it.
-import { GENRES, TRACKS, SCALES, PROGRESSIONS, NOTE_NAMES, newProject, generateBeat, ensureProject, syncMelodicPatterns, projectToMidi, guidelines, traditionsFor } from '../lib/beat.js';
+import { GENRES, TRACKS, SCALES, PROGRESSIONS, NOTE_NAMES, newProject, generateBeat, ensureProject, syncMelodicPatterns, projectToMidi, guidelines, traditionsFor, mixPresetsFor, sampleBankFor, applyMixPreset } from '../lib/beat.js';
 
 const projectSchema = { type:'object', description:'Projet Beat Studio complet (JSON). Chaque outil le renvoie mis à jour : conserve-le et renvoie-le à l’appel suivant.', additionalProperties:true };
 
@@ -9,16 +9,22 @@ const TOOLS = [
     inputSchema:{type:'object',properties:{genre:{type:'string'},region:{type:'string'},tradition:{type:'string'},mood:{type:'string'}}} },
   { name:'list_producer_traditions', description:'Liste les traditions de beatmakers du monde intégrées (codes uniquement, aucune imitation), filtrables par genre/région/tradition.',
     inputSchema:{type:'object',properties:{genre:{type:'string'},region:{type:'string'},tradition:{type:'string'}}} },
+  { name:'list_sample_bank', description:'Banque de samples vérifiée par licence (CC0/CC BY hébergeables vs local-only vs exclus), filtrable par tradition/hosting/category. Métadonnées seulement : aucun audio hébergé pour l’instant, plan inclus.',
+    inputSchema:{type:'object',properties:{tradition:{type:'string'},hosting:{type:'string'},category:{type:'string'}}} },
+  { name:'list_mix_presets', description:'Presets de mix/master par tradition (niveaux dB, EQ, reverb/delay, sidechain, largeur, sub mono, LUFS/TP streaming et club), filtrables par tradition/genre.',
+    inputSchema:{type:'object',properties:{tradition:{type:'string'},genre:{type:'string'}}} },
+  { name:'apply_mix_preset', description:'Applique le preset de mix d’une tradition au projet (niveaux/reverb/delay par piste, cible LUFS/TP stampée dans project.mixPreset). Sans tradition : preset par défaut du genre.',
+    inputSchema:{type:'object',properties:{project:projectSchema,tradition:{type:'string'}},required:['project']} },
   { name:'list_genres', description:'Liste les genres mondiaux supportés avec BPM, gamme, swing et codes.',
     inputSchema:{type:'object',properties:{}} },
   { name:'list_presets', description:'Liste les pistes et leurs presets de sons.',
     inputSchema:{type:'object',properties:{}} },
   { name:'create_beat_project', description:'Crée un projet de beat (avec génération initiale) et renvoie le projet JSON complet.',
-    inputSchema:{type:'object',properties:{title:{type:'string'},genre:{type:'string'},region:{type:'string'},bpm:{type:'number'},key:{type:'number',description:'0=C … 11=B'},scale:{type:'string'},mood:{type:'string'},progression:{type:'string'},energy:{type:'number'},complexity:{type:'number'},seed:{type:'number'}}} },
+    inputSchema:{type:'object',properties:{title:{type:'string'},genre:{type:'string'},region:{type:'string'},bpm:{type:'number'},key:{type:'number',description:'0=C … 11=B'},scale:{type:'string'},mood:{type:'string'},tradition:{type:'string'},progression:{type:'string'},energy:{type:'number'},complexity:{type:'number'},seed:{type:'number'}}} },
   { name:'generate_beat', description:'(Re)génère tout le beat du projet selon ses règles de genre/tonalité/énergie.',
     inputSchema:{type:'object',properties:{project:projectSchema,seed:{type:'number'}},required:['project']} },
   { name:'set_genre', description:'Change le genre du projet (adapte BPM/gamme/swing/région) et régénère.',
-    inputSchema:{type:'object',properties:{project:projectSchema,genre:{type:'string'},seed:{type:'number'}},required:['project','genre']} },
+    inputSchema:{type:'object',properties:{project:projectSchema,genre:{type:'string'},tradition:{type:'string'},seed:{type:'number'}},required:['project','genre']} },
   { name:'set_bpm', description:'Change le BPM du projet.',
     inputSchema:{type:'object',properties:{project:projectSchema,bpm:{type:'number'}},required:['project','bpm']} },
   { name:'set_key', description:'Change la tonalité (0=C … 11=B) et/ou la gamme, puis régénère les notes.',
@@ -49,6 +55,9 @@ function callTool(name,args={}){
   switch(name){
     case 'get_beat_guidelines': return textResult(guidelines(args));
     case 'list_producer_traditions': return jsonResult(traditionsFor(args));
+    case 'list_sample_bank': return jsonResult(sampleBankFor(args));
+    case 'list_mix_presets': return jsonResult(mixPresetsFor(args));
+    case 'apply_mix_preset': return jsonResult(applyMixPreset(ensureProject(args.project),args.tradition));
     case 'list_genres': return jsonResult(Object.entries(GENRES).map(([id,g])=>({id,label:g.label,region:g.region,bpm:g.bpm,scale:g.scale,swing:g.swing,info:g.info})));
     case 'list_presets': return jsonResult(TRACKS.map(t=>({id:t.id,name:t.name,type:t.type,group:t.group,presets:t.presets})));
     case 'create_beat_project': return jsonResult(generateBeat(newProject(args),args.seed??Date.now()));
@@ -57,7 +66,7 @@ function callTool(name,args={}){
       if(!GENRES[args.genre])throw new Error('Genre inconnu: '+args.genre+'. Voir list_genres.');
       const p=ensureProject(args.project);const g=GENRES[args.genre];
       p.genre=args.genre;p.region=g.region;p.bpm=g.bpm;p.scale=g.scale;p.swing=g.swing;
-      return jsonResult(generateBeat(p,args.seed??Date.now()));}
+      return jsonResult(applyMixPreset(generateBeat(p,args.seed??Date.now()),args.tradition));}
     case 'set_bpm': {const p=ensureProject(args.project);p.bpm=Math.max(50,Math.min(200,+args.bpm||p.bpm));return jsonResult(p)}
     case 'set_key': {const p=ensureProject(args.project);
       if(args.key!==undefined)p.key=Math.max(0,Math.min(11,+args.key||0));

@@ -75,7 +75,7 @@ Beat Studio expose un serveur MCP (Streamable HTTP, JSON-RPC) :
 - Pour le récupérer / le définir : Vercel → projet `beat-studio` → Settings → Environment Variables → `BEAT_STUDIO_MCP_TOKEN`. Ensuite, connecte l'agent via le flux de connexion sécurisé avec l'URL MCP et ce token.
 - Projet stateless : chaque outil reçoit et renvoie le projet JSON complet ; l'agent le conserve entre les appels.
 
-Outils MCP : `get_beat_guidelines`, `list_producer_traditions`, `list_genres`, `list_presets`, `create_beat_project`, `generate_beat`, `set_genre`, `set_bpm`, `set_key`, `regenerate_track`, `edit_pattern`, `edit_piano_roll`, `mix_track`, `export_midi`, `export_wav`, `export_stems`, `list_projects`, `get_project`.
+Outils MCP : `get_beat_guidelines`, `list_producer_traditions`, `list_sample_bank`, `list_mix_presets`, `apply_mix_preset`, `list_genres`, `list_presets`, `create_beat_project`, `generate_beat`, `set_genre`, `set_bpm`, `set_key`, `regenerate_track`, `edit_pattern`, `edit_piano_roll`, `mix_track`, `export_midi`, `export_wav`, `export_stems`, `list_projects`, `get_project`.
 
 Limites MVP : export MIDI réel côté serveur ; export WAV/stems rendu dans le navigateur (WebAudio, limiteur + normalisation), l'outil MCP renvoie le projet prêt à importer et les instructions. Aucun stockage serveur de projets pour l'instant.
 
@@ -83,3 +83,8 @@ Limites MVP : export MIDI réel côté serveur ; export WAV/stems rendu dans le 
 ## Contexte traditions des grands beatmakers (2026-12-15)
 
 Recherche web mondiale intégrée au MCP (`lib/producerTraditions.js`) : 19 traditions filtrables par `genre`, `region`, `tradition` dans `get_beat_guidelines`, plus outil `list_producer_traditions`. Codes uniquement : drums, 808/basse, groove/swing, mélodie/harmonie, arrangement, sélection sonore, mix/master, règles anti-amateur/anti-IA. Aucune copie de mélodie, sample, tag, riddim ou signature ; les noms sont des traditions de référence, pas des instructions d'imitation.
+
+## Banque de samples et presets de mix (2026-12-15)
+
+- `lib/sampleBank.js` : registre vérifié par licence. Règle centrale : royalty-free commercial ≠ redistribution. Hébergeable = CC0/PD vérifié fichier par fichier (VCSL, VSCO 2 CE, Virtuosity Drums, Karoryfer récent, Freesound/Openverse CC0 curés) ou CC BY avec crédit (Salamander piano). Splice/Cymatics/Looperman/Spitfire = production locale uniquement. BBC Sound Effects = exclu en commercial. Métadonnées seulement : aucun audio hébergé tant que vérification par fichier + stockage (Supabase reporté) + registre de provenance ne sont pas en place.
+- `lib/mixPresets.js` : preset de mix/master pour les 19 traditions (niveaux dB, EQ, reverb/delay, sidechain, largeur, sub mono, LUFS/TP streaming et club). Appliqué par défaut à la création selon le genre, ou via `apply_mix_preset` ; cible stampée dans `project.mixPreset`.
