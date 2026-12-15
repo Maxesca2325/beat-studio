@@ -21,8 +21,8 @@ label{display:block;color:var(--muted);font-size:12px;margin:10px 0 5px}select,i
 .sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.section{background:#14161c;border:1px solid var(--line);border-radius:12px;padding:12px}.section h3{margin:0 0 8px}.check{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px;margin:5px 0}.check input{accent-color:var(--accent)}
 textarea{width:100%;min-height:180px;background:#111318;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
 .badge{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:4px 8px;color:var(--muted);font-size:12px;margin:2px}.status{min-height:22px;color:var(--accent2);font-size:13px}
-.hidden{display:none!important}.home{max-width:1180px;margin:auto;padding:34px 18px 54px}.home-intro{max-width:760px;margin:18px 0 28px}.home-intro h2{font-size:42px;line-height:1.05;margin:0 0 14px;letter-spacing:-.02em}.home-intro p{color:var(--muted);font-size:17px;line-height:1.55;margin:0}.home-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:26px 0}.home-action{text-align:left;padding:20px;min-height:132px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}.home-action strong{display:block;font-size:19px;margin-bottom:8px}.home-action span{color:var(--muted);line-height:1.45}.home-action.primary-action{background:var(--accent);color:#17130a;border-color:var(--accent)}.home-action.primary-action span{color:#4b3d16}.home-grid{display:grid;grid-template-columns:1fr 1.6fr;gap:16px;align-items:start}.saved-list{display:grid;gap:9px}.saved-item{width:100%;text-align:left;display:flex;justify-content:space-between;gap:12px;align-items:center}.saved-item small{color:var(--muted)}.template-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.template-card{text-align:left;padding:15px;background:#14161c}.template-card strong{display:block;margin-bottom:5px}.template-card span{color:var(--muted);font-size:12px;line-height:1.4}.home-status{min-height:24px;color:var(--accent2)}
-@media(max-width:900px){.home{padding:22px 12px 40px}.home-intro h2{font-size:32px}.home-actions,.home-grid{grid-template-columns:1fr}.home-action{min-height:auto}{main{grid-template-columns:1fr;padding:10px}header{align-items:flex-start;flex-direction:column}.transport{justify-content:flex-start}.grid3{grid-template-columns:1fr}.brand h1{font-size:21px}}
+.hidden{display:none!important}.home{max-width:1180px;margin:auto;padding:34px 18px 54px}.home-intro{max-width:760px;margin:18px 0 28px}.home-intro h2{font-size:42px;line-height:1.05;margin:0 0 14px;letter-spacing:-.02em}.home-intro p{color:var(--muted);font-size:17px;line-height:1.55;margin:0}.home-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:26px 0}.home-action{text-align:left;padding:20px;min-height:132px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}.home-action strong{display:block;font-size:19px;margin-bottom:8px}.home-action span{color:var(--muted);line-height:1.45}.home-action.primary-action{background:var(--accent);color:#17130a;border-color:var(--accent)}.home-action.primary-action span{color:#4b3d16}.home-grid{display:grid;grid-template-columns:1fr 1.6fr;gap:16px;align-items:start}.saved-list{display:grid;gap:9px}.saved-item{width:100%;text-align:left;display:flex;justify-content:space-between;gap:12px;align-items:center}.saved-item small{color:var(--muted)}.template-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.template-card{text-align:left;padding:15px;background:#14161c}.template-card strong{display:block;margin-bottom:5px}.template-card span{color:var(--muted);font-size:12px;line-height:1.4}.home-status{min-height:24px;color:var(--accent2)}.mcp-panel{margin-top:16px}.mcp-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.copy-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}.copy-row input{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}.steps{margin:10px 0 0;padding-left:20px;color:var(--muted);line-height:1.55;font-size:14px}.steps strong{color:var(--text)}.token-note{border:1px solid #5a4a1f;background:#211b0f;border-radius:10px;padding:10px 12px;color:#f0d48a;font-size:13px;line-height:1.45}
+@media(max-width:900px){.home{padding:22px 12px 40px}.home-intro h2{font-size:32px}.home-actions,.home-grid,.mcp-grid{grid-template-columns:1fr}.copy-row{grid-template-columns:1fr}.home-action{min-height:auto}{main{grid-template-columns:1fr;padding:10px}header{align-items:flex-start;flex-direction:column}.transport{justify-content:flex-start}.grid3{grid-template-columns:1fr}.brand h1{font-size:21px}}
 </style>
 </head>
 <body>
@@ -59,6 +59,39 @@ textarea{width:100%;min-height:180px;background:#111318;color:var(--text);border
       <div id="genreTemplates" class="template-grid"></div>
     </section>
   </div>
+  <section class="panel mcp-panel" aria-labelledby="mcpTitle">
+    <h2 id="mcpTitle">MCP / Bearer token</h2>
+    <p class="muted">Génère ici la clé qui permet à Lucas ou à un autre agent IA de piloter Beat Studio via MCP. L’outil ne stocke pas la clé : elle reste affichée seulement dans cette page jusqu’à ce que tu la copies.</p>
+    <div class="mcp-grid">
+      <div>
+        <label for="mcpUrl">URL MCP</label>
+        <div class="copy-row">
+          <input id="mcpUrl" type="text" readonly value="https://beat-studio-ruddy.vercel.app/mcp">
+          <button id="copyMcpUrlBtn" type="button">Copier l’URL</button>
+        </div>
+        <label for="mcpToken">Bearer token généré</label>
+        <div class="copy-row">
+          <input id="mcpToken" type="text" readonly placeholder="Clique sur Générer un Bearer token" autocomplete="off" spellcheck="false">
+          <button id="copyMcpTokenBtn" type="button">Copier la clé</button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button id="generateTokenBtn" class="primary" type="button">Générer un Bearer token</button>
+          <button id="clearTokenBtn" type="button">Effacer de l’écran</button>
+        </div>
+        <p id="mcpTokenStatus" class="status" aria-live="polite"></p>
+      </div>
+      <div>
+        <p class="token-note">Ne mets jamais cette clé dans le chat. La même valeur doit être dans Vercel et dans la page de connexion sécurisée de Lucas.</p>
+        <ol class="steps">
+          <li>Clique <strong>Générer un Bearer token</strong>, puis copie la clé.</li>
+          <li>Dans Vercel, projet <strong>beat-studio</strong>, va dans <strong>Settings → Environment Variables</strong>.</li>
+          <li>Édite <strong>BEAT_STUDIO_MCP_TOKEN</strong> et colle exactement la même clé.</li>
+          <li>Redéploie Beat Studio sur Vercel.</li>
+          <li>Colle la même clé dans la page de connexion sécurisée de Lucas, avec l’URL MCP ci-contre.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
 </section>
 <main id="editorScreen" class="hidden">
 <aside>
@@ -105,7 +138,7 @@ textarea{width:100%;min-height:180px;background:#111318;color:var(--text);border
   </section>
   <section class="panel">
     <h2>Contexte pour IA / MCP</h2>
-    <p class="muted">Ce brief JSON décrit le projet pour un agent externe. Le futur serveur MCP pourra lire et modifier les mêmes données.</p>
+    <p class="muted">Ce brief JSON décrit le projet pour un agent externe. Le serveur MCP est à https://beat-studio-ruddy.vercel.app/mcp. Pour générer le Bearer token, reviens à l’accueil, section MCP / Bearer token.</p>
     <textarea id="aiBrief" readonly></textarea>
     <div class="row" style="margin-top:10px"><button id="copyBriefBtn">Copier le brief IA</button><button id="refreshBriefBtn">Rafraîchir</button></div>
   </section>
@@ -279,11 +312,17 @@ $('genreTemplates').innerHTML=Object.entries(GENRES).map(([id,g])=>`<button clas
 document.querySelectorAll('[data-genre-template]').forEach(btn=>btn.onclick=()=>{const g=GENRES[btn.dataset.genreTemplate];const p=newProject();p.genre=btn.dataset.genreTemplate;p.region=g.region;p.bpm=g.bpm;p.scale=g.scale;p.swing=g.swing;p.title='Nouveau beat '+g.label;openEditor(p,true,'Modèle '+g.label+' ouvert.')})}
 function showHome(){stopPlayback();$('homeScreen').classList.remove('hidden');$('editorScreen').classList.add('hidden');$('transport').classList.add('hidden');renderHome();window.scrollTo({top:0,behavior:'smooth'})}
 function openEditor(nextProject,generate=false,message='Projet ouvert.'){project=nextProject;$('homeScreen').classList.add('hidden');$('editorScreen').classList.remove('hidden');$('transport').classList.remove('hidden');if(generate)generateBeat();else renderAll();setStatus(message);window.scrollTo({top:0,behavior:'smooth'})}
+function generateBearerToken(){const bytes=new Uint8Array(36);crypto.getRandomValues(bytes);let binary='';bytes.forEach(b=>binary+=String.fromCharCode(b));return 'bs_'+btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+async function copyTextField(id,success){const field=$(id);if(!field.value){$('mcpTokenStatus').textContent='Génère d’abord un Bearer token.';return}try{await navigator.clipboard.writeText(field.value);$('mcpTokenStatus').textContent=success}catch{field.focus();field.select();$('mcpTokenStatus').textContent='Sélectionné. Utilise Copier dans ton navigateur.'}}
 function bind(){fillSelect('genre',Object.entries(GENRES).map(([v,g])=>[v,g.label]),project.genre);fillSelect('region',REGIONS.map(r=>[r,r]),project.region);fillSelect('key',NOTE_NAMES.map((n,i)=>[i,n]),project.key);fillSelect('scale',Object.entries(SCALE_LABELS),project.scale);fillSelect('progression',Object.keys(PROGRESSIONS).map(p=>[p,p]),project.progression);fillSelect('pianoTrack',TRACKS.filter(t=>t.type==='melodic').map(t=>[t.id,t.name]),'melody');
 $('newProjectBtn').onclick=()=>openEditor(newProject(),true,'Nouveau projet créé.');
 $('openSavedBtn').onclick=()=>{renderHome();$('savedPanel').scrollIntoView({behavior:'smooth',block:'start'});if(!Object.keys(savedProjects()).length)$('homeStatus').textContent='Aucun projet sauvegardé dans ce navigateur pour le moment.'};
 $('homeBtn').onclick=showHome;
 $('homeImportJson').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{openEditor(JSON.parse(await file.text()),false,'Projet JSON importé.')}catch{$('homeStatus').textContent='Ce fichier JSON ne peut pas être ouvert.'}e.target.value=''};
+$('generateTokenBtn').onclick=()=>{$('mcpToken').value=generateBearerToken();$('mcpTokenStatus').textContent='Clé générée. Copie-la maintenant, puis mets la même valeur dans Vercel et dans la page sécurisée de Lucas.';$('mcpToken').focus();$('mcpToken').select()};
+$('copyMcpTokenBtn').onclick=()=>copyTextField('mcpToken','Bearer token copié. Ne le mets pas dans le chat.');
+$('copyMcpUrlBtn').onclick=()=>copyTextField('mcpUrl','URL MCP copiée.');
+$('clearTokenBtn').onclick=()=>{$('mcpToken').value='';$('mcpTokenStatus').textContent='Clé effacée de l’écran. Elle n’a pas été stockée par Beat Studio.'};
 const sync=()=>{project.title=$('title').value;project.region=$('region').value;project.key=+$('key').value;project.scale=$('scale').value;project.mood=$('mood').value;project.progression=$('progression').value;project.bpm=+$('bpm').value;project.energy=+$('energy').value;project.complexity=+$('complexity').value;project.swing=+$('swing').value;project.humanize=+$('humanize').value;project.master=+$('master').value;renderControls();renderPiano();renderBrief();refreshLiveNodes()};
 ['title','region','key','scale','mood','progression','bpm','energy','complexity','swing','humanize','master'].forEach(id=>$(id).addEventListener('input',sync));
 $('genre').addEventListener('change',()=>{project.genre=$('genre').value;const g=GENRES[project.genre];project.bpm=g.bpm;project.scale=g.scale;project.swing=g.swing;project.region=g.region;generateBeat()});
