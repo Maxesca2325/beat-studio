@@ -75,6 +75,11 @@ Beat Studio expose un serveur MCP (Streamable HTTP, JSON-RPC) :
 - Pour le récupérer / le définir : Vercel → projet `beat-studio` → Settings → Environment Variables → `BEAT_STUDIO_MCP_TOKEN`. Ensuite, connecte l'agent via le flux de connexion sécurisé avec l'URL MCP et ce token.
 - Projet stateless : chaque outil reçoit et renvoie le projet JSON complet ; l'agent le conserve entre les appels.
 
-Outils MCP : `get_beat_guidelines`, `list_genres`, `list_presets`, `create_beat_project`, `generate_beat`, `set_genre`, `set_bpm`, `set_key`, `regenerate_track`, `edit_pattern`, `edit_piano_roll`, `mix_track`, `export_midi`, `export_wav`, `export_stems`, `list_projects`, `get_project`.
+Outils MCP : `get_beat_guidelines`, `list_producer_traditions`, `list_genres`, `list_presets`, `create_beat_project`, `generate_beat`, `set_genre`, `set_bpm`, `set_key`, `regenerate_track`, `edit_pattern`, `edit_piano_roll`, `mix_track`, `export_midi`, `export_wav`, `export_stems`, `list_projects`, `get_project`.
 
 Limites MVP : export MIDI réel côté serveur ; export WAV/stems rendu dans le navigateur (WebAudio, limiteur + normalisation), l'outil MCP renvoie le projet prêt à importer et les instructions. Aucun stockage serveur de projets pour l'instant.
+
+
+## Contexte traditions des grands beatmakers (2026-12-15)
+
+Recherche web mondiale intégrée au MCP (`lib/producerTraditions.js`) : 19 traditions filtrables par `genre`, `region`, `tradition` dans `get_beat_guidelines`, plus outil `list_producer_traditions`. Codes uniquement : drums, 808/basse, groove/swing, mélodie/harmonie, arrangement, sélection sonore, mix/master, règles anti-amateur/anti-IA. Aucune copie de mélodie, sample, tag, riddim ou signature ; les noms sont des traditions de référence, pas des instructions d'imitation.

@@ -1,12 +1,14 @@
 // Beat Studio MCP server — Streamable HTTP JSON-RPC, stateless, token-authenticated.
 // Token: Vercel env var BEAT_STUDIO_MCP_TOKEN. Never hardcode it.
-import { GENRES, TRACKS, SCALES, PROGRESSIONS, NOTE_NAMES, newProject, generateBeat, ensureProject, syncMelodicPatterns, projectToMidi, guidelines } from '../lib/beat.js';
+import { GENRES, TRACKS, SCALES, PROGRESSIONS, NOTE_NAMES, newProject, generateBeat, ensureProject, syncMelodicPatterns, projectToMidi, guidelines, traditionsFor } from '../lib/beat.js';
 
 const projectSchema = { type:'object', description:'Projet Beat Studio complet (JSON). Chaque outil le renvoie mis à jour : conserve-le et renvoie-le à l’appel suivant.', additionalProperties:true };
 
 const TOOLS = [
-  { name:'get_beat_guidelines', description:'Contexte musical mondial de Beat Studio : règles par genre/région/ambiance, structure, qualité sonore. À appeler avant de créer un beat.',
-    inputSchema:{type:'object',properties:{genre:{type:'string'},region:{type:'string'},mood:{type:'string'}}} },
+  { name:'get_beat_guidelines', description:'Contexte musical mondial de Beat Studio : traditions des grands beatmakers (codes drums/808/groove/mélodie/arrangement/mix, anti-amateur), règles par genre/région/tradition/ambiance. À appeler avant de créer un beat. Filtres : genre, region, tradition (ex. us_trap, drill_uk_ny, konpa_gouyad, amapiano, france_rap), mood.',
+    inputSchema:{type:'object',properties:{genre:{type:'string'},region:{type:'string'},tradition:{type:'string'},mood:{type:'string'}}} },
+  { name:'list_producer_traditions', description:'Liste les traditions de beatmakers du monde intégrées (codes uniquement, aucune imitation), filtrables par genre/région/tradition.',
+    inputSchema:{type:'object',properties:{genre:{type:'string'},region:{type:'string'},tradition:{type:'string'}}} },
   { name:'list_genres', description:'Liste les genres mondiaux supportés avec BPM, gamme, swing et codes.',
     inputSchema:{type:'object',properties:{}} },
   { name:'list_presets', description:'Liste les pistes et leurs presets de sons.',
@@ -46,6 +48,7 @@ function jsonResult(obj){return textResult(JSON.stringify(obj))}
 function callTool(name,args={}){
   switch(name){
     case 'get_beat_guidelines': return textResult(guidelines(args));
+    case 'list_producer_traditions': return jsonResult(traditionsFor(args));
     case 'list_genres': return jsonResult(Object.entries(GENRES).map(([id,g])=>({id,label:g.label,region:g.region,bpm:g.bpm,scale:g.scale,swing:g.swing,info:g.info})));
     case 'list_presets': return jsonResult(TRACKS.map(t=>({id:t.id,name:t.name,type:t.type,group:t.group,presets:t.presets})));
     case 'create_beat_project': return jsonResult(generateBeat(newProject(args),args.seed??Date.now()));
@@ -134,7 +137,7 @@ export default async function handler(req,res){
       if(method==='initialize'){
         replies.push({jsonrpc:'2.0',id,result:{protocolVersion:params?.protocolVersion||'2025-03-26',
           capabilities:{tools:{}},serverInfo:{name:'beat-studio',version:'1.0.0'},
-          instructions:'Beat Studio : studio instrumental mondial pilotable par agent. Appelle get_beat_guidelines avant de créer un beat. Projet stateless : conserve et renvoie le JSON complet à chaque appel.'}});
+          instructions:'Beat Studio : studio instrumental mondial pilotable par agent. Appelle get_beat_guidelines (genre/region/tradition) avant de créer un beat ; traditions = codes des grands beatmakers, jamais imitation. Projet stateless : conserve et renvoie le JSON complet à chaque appel.'}});
       }else if(method==='notifications/initialized'||method?.startsWith('notifications/')){
         // no reply
       }else if(method==='ping'){
