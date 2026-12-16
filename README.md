@@ -78,7 +78,7 @@ Beat Studio expose un serveur MCP (Streamable HTTP, JSON-RPC) :
 - Variables OAuth optionnelles : `BEAT_STUDIO_OAUTH_SIGNING_SECRET` (sinon dérivée des secrets existants), `BEAT_STUDIO_OAUTH_REDIRECT_URIS` (URI exactes supplémentaires, séparées par des virgules), `BEAT_STUDIO_PUBLIC_ORIGIN`.
 - Projet stateless : chaque outil reçoit et renvoie le projet JSON complet ; l'agent le conserve entre les appels.
 
-Outils MCP : `get_beat_guidelines`, `list_producer_traditions`, `list_sample_bank`, `list_mix_presets`, `apply_mix_preset`, `list_genres`, `list_presets`, `create_beat_project`, `generate_beat`, `set_genre`, `set_bpm`, `set_key`, `regenerate_track`, `edit_pattern`, `edit_piano_roll`, `mix_track`, `export_midi`, `export_wav`, `export_stems`, `list_projects`, `get_project`.
+Outils MCP : `get_beat_guidelines`, `list_producer_traditions`, `list_sample_bank`, `list_mix_presets`, `apply_mix_preset`, `list_genres`, `list_presets`, `create_beat_project`, `generate_beat`, `set_genre`, `set_bpm`, `set_key`, `regenerate_track`, `edit_pattern`, `edit_piano_roll`, `mix_track`, `export_midi`, `export_wav`, `export_stems`, `list_projects`, `get_project`, `list_instruments`, `list_drum_kits`, `list_loops`, `transform_piano_roll`, `edit_arrangement`, `set_automation`, `create_transition`, `create_variation`, `generate_counter_melody`, `analyze_project`, `auto_mix_correct` (32 outils).
 
 Limites MVP : export MIDI réel côté serveur ; export WAV/stems rendu dans le navigateur (WebAudio, limiteur + normalisation), l'outil MCP renvoie le projet prêt à importer et les instructions. Aucun stockage serveur de projets pour l'instant.
 
@@ -91,3 +91,15 @@ Recherche web mondiale intégrée au MCP (`lib/producerTraditions.js`) : 19 trad
 
 - `lib/sampleBank.js` : registre vérifié par licence. Règle centrale : royalty-free commercial ≠ redistribution. Hébergeable = CC0/PD vérifié fichier par fichier (VCSL, VSCO 2 CE, Virtuosity Drums, Karoryfer récent, Freesound/Openverse CC0 curés) ou CC BY avec crédit (Salamander piano). Splice/Cymatics/Looperman/Spitfire = production locale uniquement. BBC Sound Effects = exclu en commercial. Métadonnées seulement : aucun audio hébergé tant que vérification par fichier + stockage (Supabase reporté) + registre de provenance ne sont pas en place.
 - `lib/mixPresets.js` : preset de mix/master pour les 19 traditions (niveaux dB, EQ, reverb/delay, sidechain, largeur, sub mono, LUFS/TP streaming et club). Appliqué par défaut à la création selon le genre, ou via `apply_mix_preset` ; cible stampée dans `project.mixPreset`.
+
+
+## Lot complétude 1,2,3,4,5,7,10 (2026-12-15)
+
+- 1 Instruments réels : registre multisample CC0/CC BY/original (`lib/instruments.js`), zones, provenance, loader navigateur et fallback synthèse en couches. Les fichiers tiers ne sont hébergés qu'après curation légère vérifiée fichier par fichier et crédit stocké.
+- 2 Drums/808 réels : kits originaux en couches transient/body/tail, source acoustique CC0 Virtuosity déclarée, 808 CC0 seulement après vérification par fichier.
+- 3 Piano-roll complet : vélocité, longueur, sustain, offset, quantize, humanize, snap gamme, accords, transpose, pédale sustain MIDI CC64.
+- 4 Arrangement libre : sections ajout/duplication/retrait, variations, transitions, automation par section/pas/paramètre.
+- 5 Mix pro : EQ 3 bandes, compression par piste, reverb/delay sends, sidechain kick réel dans le graphe WebAudio live et offline.
+- 7 Loops/samples légaux : loops originales générées et emplacements CC0 curés avec provenance; aucun pack local-only redistribué.
+- 10 IA créative MCP : contre-mélodie, transitions, variations, analyse projet et correction mix automatique.
+- Hors périmètre choisi par Maxime : voix, comptes/cloud, import audio général.
