@@ -1,7 +1,7 @@
 // Beat Studio MCP server — Streamable HTTP JSON-RPC, stateless.
 // Auth: static bearer for Lucas (BEAT_STUDIO_MCP_TOKEN) or OAuth 2.1 access tokens for Gemini.
 import { OAUTH_SCOPE, publicOrigin, verifyAccessToken } from '../lib/oauth.js';
-import { GENRES, TRACKS, SCALES, PROGRESSIONS, NOTE_NAMES, newProject, generateBeat, ensureProject, syncMelodicPatterns, projectToMidi, guidelines, traditionsFor, mixPresetsFor, sampleBankFor, applyMixPreset } from '../lib/beat.js';
+import { GENRES, TRACKS, SCALES, PROGRESSIONS, NOTE_NAMES, newProject, generateBeat, ensureProject, syncMelodicPatterns, projectToMidi, guidelines, traditionsFor, mixPresetsFor, sampleBankFor, applyMixPreset, instrumentsFor, drumKitsFor, loopsFor, transformPianoRoll, editArrangement, setAutomation, createTransition, createVariation, generateCounterMelody, analyzeProject, autoMixCorrect } from '../lib/beat.js';
 
 const projectSchema = { type:'object', description:'Projet Beat Studio complet (JSON). Chaque outil le renvoie mis à jour : conserve-le et renvoie-le à l’appel suivant.', additionalProperties:true };
 
@@ -16,6 +16,17 @@ const TOOLS = [
     inputSchema:{type:'object',properties:{tradition:{type:'string'},genre:{type:'string'}}} },
   { name:'apply_mix_preset', description:'Applique le preset de mix d’une tradition au projet (niveaux/reverb/delay par piste, cible LUFS/TP stampée dans project.mixPreset). Sans tradition : preset par défaut du genre.',
     inputSchema:{type:'object',properties:{project:projectSchema,tradition:{type:'string'}},required:['project']} },
+  { name:'list_instruments', description:'Instruments multisamplés légaux (CC0/CC BY/original), zones, provenance, fallback synthèse.', inputSchema:{type:'object',properties:{track:{type:'string'},kind:{type:'string'}}} },
+  { name:'list_drum_kits', description:'Kits drums/808 légaux, couches transient/body/tail, provenance et fallback.', inputSchema:{type:'object',properties:{}} },
+  { name:'list_loops', description:'Loops originales ou CC0 curées avec provenance; aucun pack local-only redistribué.', inputSchema:{type:'object',properties:{genre:{type:'string'}}} },
+  { name:'transform_piano_roll', description:'Piano-roll pro: quantize, humanize, velocity, sustain pedal, snap gamme, accords, transpose.', inputSchema:{type:'object',properties:{project:projectSchema,track:{type:'string'},quantize:{type:'number'},grid:{type:'number'},humanize:{type:'number'},velocity:{type:'number'},velocityScale:{type:'number'},sustain:{type:'number'},snapToScale:{type:'boolean'},chord:{type:'string'},transpose:{type:'number'},seed:{type:'number'}},required:['project','track']} },
+  { name:'edit_arrangement', description:'Arrangement libre: sections, ajouter/dupliquer/retirer/déplacer, variations et transitions par section.', inputSchema:{type:'object',properties:{project:projectSchema,sections:{type:'array',items:{type:'object'}},addSection:{type:'object'},duplicateSection:{type:'number'},removeSection:{type:'number'},moveSection:{type:'array',items:{type:'number'}}},required:['project']} },
+  { name:'set_automation', description:'Automation par piste/paramètre/section/pas (vol, pan, filter, reverb, delay, eq...).', inputSchema:{type:'object',properties:{project:projectSchema,track:{type:'string'},param:{type:'string'},section:{type:'number'},step:{type:'number'},value:{type:'number'},curve:{type:'string'}},required:['project']} },
+  { name:'create_transition', description:'Crée transition riser/fill/impact avant hook/drop.', inputSchema:{type:'object',properties:{project:projectSchema,section:{type:'number'},type:{type:'string'},intensity:{type:'number'}},required:['project']} },
+  { name:'create_variation', description:'Variation originale de section sur pistes choisies, hook conservé.', inputSchema:{type:'object',properties:{project:projectSchema,section:{type:'number'},name:{type:'string'},tracks:{type:'array',items:{type:'string'}},seed:{type:'number'}},required:['project']} },
+  { name:'generate_counter_melody', description:'Contre-mélodie originale dans les silences, registre inférieur.', inputSchema:{type:'object',properties:{project:projectSchema,seed:{type:'number'}},required:['project']} },
+  { name:'analyze_project', description:'Analyse densité, sub, reverb, automation, transitions et problèmes de mix.', inputSchema:{type:'object',properties:{project:projectSchema},required:['project']} },
+  { name:'auto_mix_correct', description:'Correction mix automatique: niveaux, EQ poche, compression, sidechain, sub centré.', inputSchema:{type:'object',properties:{project:projectSchema,keepEq:{type:'boolean'}},required:['project']} },
   { name:'list_genres', description:'Liste les genres mondiaux supportés avec BPM, gamme, swing et codes.',
     inputSchema:{type:'object',properties:{}} },
   { name:'list_presets', description:'Liste les pistes et leurs presets de sons.',
@@ -36,8 +47,8 @@ const TOOLS = [
     inputSchema:{type:'object',properties:{project:projectSchema,track:{type:'string'},pattern:{type:'array',items:{type:'number'}}},required:['project','track','pattern']} },
   { name:'edit_piano_roll', description:'Remplace les notes d’une piste mélodique (bass/chords/melody/pad). Note = {step 0..31, note MIDI, len en pas, vel 0..1}.',
     inputSchema:{type:'object',properties:{project:projectSchema,track:{type:'string'},notes:{type:'array',items:{type:'object',properties:{step:{type:'number'},note:{type:'number'},len:{type:'number'},vel:{type:'number'}},required:['step','note']}}},required:['project','track','notes']} },
-  { name:'mix_track', description:'Ajuste le mix d’une piste : vol, pan, mute, solo, preset, filter, reverb, delay.',
-    inputSchema:{type:'object',properties:{project:projectSchema,track:{type:'string'},vol:{type:'number'},pan:{type:'number'},mute:{type:'boolean'},solo:{type:'boolean'},preset:{type:'string'},filter:{type:'number'},reverb:{type:'number'},delay:{type:'number'}},required:['project','track']} },
+  { name:'mix_track', description:'Mix pro par piste: vol, pan, mute, solo, preset, filter, reverb, delay, EQ 3 bandes, compression, sidechain, instrument/sample.',
+    inputSchema:{type:'object',properties:{project:projectSchema,track:{type:'string'},vol:{type:'number'},pan:{type:'number'},mute:{type:'boolean'},solo:{type:'boolean'},preset:{type:'string'},filter:{type:'number'},reverb:{type:'number'},delay:{type:'number'},eq:{type:'object'},comp:{type:'object'},sidechain:{type:'object'},reverbSize:{type:'number'},delayTime:{type:'number'},delayFeedback:{type:'number'},instrument:{type:'string'},sample:{type:'object'}},required:['project','track']} },
   { name:'export_midi', description:'Exporte le projet en MIDI multipiste (base64).',
     inputSchema:{type:'object',properties:{project:projectSchema},required:['project']} },
   { name:'export_wav', description:'Prépare l’export WAV : le rendu audio se fait dans le navigateur Beat Studio (WebAudio) ; renvoie le projet prêt à importer et les instructions exactes.',
@@ -59,6 +70,17 @@ function callTool(name,args={}){
     case 'list_sample_bank': return jsonResult(sampleBankFor(args));
     case 'list_mix_presets': return jsonResult(mixPresetsFor(args));
     case 'apply_mix_preset': return jsonResult(applyMixPreset(ensureProject(args.project),args.tradition));
+    case 'list_instruments': return jsonResult(instrumentsFor(args));
+    case 'list_drum_kits': return jsonResult(drumKitsFor(args));
+    case 'list_loops': return jsonResult(loopsFor(args));
+    case 'transform_piano_roll': return jsonResult(transformPianoRoll(ensureProject(args.project),args.track,args,SCALES,syncMelodicPatterns));
+    case 'edit_arrangement': return jsonResult(editArrangement(ensureProject(args.project),args));
+    case 'set_automation': return jsonResult(setAutomation(ensureProject(args.project),args));
+    case 'create_transition': return jsonResult(createTransition(ensureProject(args.project),args));
+    case 'create_variation': return jsonResult(createVariation(ensureProject(args.project),args,(p,seed)=>generateBeat(p,seed),syncMelodicPatterns));
+    case 'generate_counter_melody': return jsonResult(generateCounterMelody(ensureProject(args.project),args,SCALES,syncMelodicPatterns));
+    case 'analyze_project': return jsonResult(analyzeProject(ensureProject(args.project)));
+    case 'auto_mix_correct': return jsonResult(autoMixCorrect(ensureProject(args.project),args));
     case 'list_genres': return jsonResult(Object.entries(GENRES).map(([id,g])=>({id,label:g.label,region:g.region,bpm:g.bpm,scale:g.scale,swing:g.swing,info:g.info})));
     case 'list_presets': return jsonResult(TRACKS.map(t=>({id:t.id,name:t.name,type:t.type,group:t.group,presets:t.presets})));
     case 'create_beat_project': return jsonResult(generateBeat(newProject(args),args.seed??Date.now()));
@@ -93,7 +115,7 @@ function callTool(name,args={}){
     case 'mix_track': {
       if(!TRACKS.some(t=>t.id===args.track))throw new Error('Piste inconnue: '+args.track);
       const p=ensureProject(args.project);const tr=p.tracks[args.track];
-      for(const k of ['vol','pan','mute','solo','preset','filter','reverb','delay'])if(args[k]!==undefined)tr[k]=args[k];
+      for(const k of ['vol','pan','mute','solo','preset','filter','reverb','delay','eq','comp','sidechain','reverbSize','delayTime','delayFeedback','instrument','sample'])if(args[k]!==undefined)tr[k]=args[k];
       return jsonResult(p);}
     case 'export_midi': {
       const p=ensureProject(args.project);const buf=projectToMidi(p);
@@ -137,7 +159,7 @@ export default async function handler(req,res){
   if(auth===null)return res.status(503).json({error:'MCP token not configured: set BEAT_STUDIO_MCP_TOKEN in Vercel environment variables.'});
   if(!auth)return unauthorized(req,res);
   if(req.method==='GET'){
-    return res.status(200).json({name:'beat-studio-mcp',version:'1.0.0',transport:'streamable-http',
+    return res.status(200).json({name:'beat-studio-mcp',version:'1.1.0',transport:'streamable-http',
       auth:'Static bearer (Lucas) or OAuth 2.1 access token (Gemini)',tools:TOOLS.map(t=>t.name)});
   }
   if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
@@ -151,7 +173,7 @@ export default async function handler(req,res){
     try{
       if(method==='initialize'){
         replies.push({jsonrpc:'2.0',id,result:{protocolVersion:params?.protocolVersion||'2025-03-26',
-          capabilities:{tools:{}},serverInfo:{name:'beat-studio',version:'1.0.0'},
+          capabilities:{tools:{}},serverInfo:{name:'beat-studio',version:'1.1.0'},
           instructions:'Beat Studio : studio instrumental mondial pilotable par agent. Appelle get_beat_guidelines (genre/region/tradition) avant de créer un beat ; traditions = codes des grands beatmakers, jamais imitation. Projet stateless : conserve et renvoie le JSON complet à chaque appel.'}});
       }else if(method==='notifications/initialized'||method?.startsWith('notifications/')){
         // no reply
