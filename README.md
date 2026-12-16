@@ -78,14 +78,18 @@ Beat Studio expose un serveur MCP (Streamable HTTP, JSON-RPC) :
 - Variables OAuth optionnelles : `BEAT_STUDIO_OAUTH_SIGNING_SECRET` (sinon dérivée des secrets existants), `BEAT_STUDIO_OAUTH_REDIRECT_URIS` (URI exactes supplémentaires, séparées par des virgules), `BEAT_STUDIO_PUBLIC_ORIGIN`.
 - Projet stateless : chaque outil reçoit et renvoie le projet JSON complet ; l'agent le conserve entre les appels.
 
-Outils MCP : `get_beat_guidelines`, `list_producer_traditions`, `list_sample_bank`, `list_mix_presets`, `apply_mix_preset`, `list_genres`, `list_presets`, `create_beat_project`, `generate_beat`, `set_genre`, `set_bpm`, `set_key`, `regenerate_track`, `edit_pattern`, `edit_piano_roll`, `mix_track`, `export_midi`, `export_wav`, `export_stems`, `list_projects`, `get_project`, `list_instruments`, `list_drum_kits`, `list_loops`, `transform_piano_roll`, `edit_arrangement`, `set_automation`, `create_transition`, `create_variation`, `generate_counter_melody`, `analyze_project`, `auto_mix_correct` (32 outils).
+Outils MCP : `get_beat_guidelines`, `list_art_direction`, `list_producer_traditions`, `list_sample_bank`, `list_mix_presets`, `apply_mix_preset`, `list_genres`, `list_presets`, `create_beat_project`, `generate_beat`, `set_genre`, `set_bpm`, `set_key`, `regenerate_track`, `edit_pattern`, `edit_piano_roll`, `mix_track`, `export_midi`, `export_wav`, `export_mp3`, `export_stems`, `list_projects`, `get_project`, `list_instruments`, `list_drum_kits`, `list_loops`, `transform_piano_roll`, `edit_arrangement`, `set_automation`, `create_transition`, `create_variation`, `generate_counter_melody`, `analyze_project`, `auto_mix_correct` (34 outils).
 
-Limites MVP : export MIDI réel côté serveur ; export WAV/stems rendu dans le navigateur (WebAudio, limiteur + normalisation), l'outil MCP renvoie le projet prêt à importer et les instructions. Aucun stockage serveur de projets pour l'instant.
+Export MIDI réel côté serveur ; WAV 44,1 kHz et MP3 aperçu 320 kbps rendus dans le navigateur avec mastering LUFS/true-peak mesuré (approximation BS.1770) vers la cible du preset ; stems WAV 44,1 kHz sans normalisation loudness. Samples CC0/CC BY vérifiés hébergés en MP3 léger sous `samples/` (voir `LICENSES.md`), loader préférant l’hébergé puis le distant puis la synthèse. Aucun stockage serveur de projets pour l’instant.
 
 
 ## Contexte traditions des grands beatmakers (2026-12-15)
 
 Recherche web mondiale intégrée au MCP (`lib/producerTraditions.js`) : 19 traditions filtrables par `genre`, `region`, `tradition` dans `get_beat_guidelines`, plus outil `list_producer_traditions`. Codes uniquement : drums, 808/basse, groove/swing, mélodie/harmonie, arrangement, sélection sonore, mix/master, règles anti-amateur/anti-IA. Aucune copie de mélodie, sample, tag, riddim ou signature ; les noms sont des traditions de référence, pas des instructions d'imitation.
+
+## Direction artistique instrumentale
+
+`lib/artDirection.js` : couche de décision au-dessus des codes de genre/tradition, intégrée à `get_beat_guidelines` et exposée en JSON par `list_art_direction`. Instrumental uniquement : aucune voix produite, `voiceSpace` désigne la poche (registre, densité, trous de phrase, headroom) laissée libre pour un interprète futur. 10 intentions émotionnelles (triomphe → rage contrôlée), 5 profils d'espace voix, 8 types de hook mémorable, règles densité/registre/question-réponse/dramaturgie, style de référence en paramètres sans copie, tics anti-générique/anti-IA avec correctifs. Filtres : `genre`, `tradition`, `mood`, `intention`, `voiceSpace`, `hookType` (alias FR/EN acceptés) ; une intention explicite n'est jamais écartée par genre/tradition, l'écart est signalé.
 
 ## Banque de samples et presets de mix (2026-12-15)
 

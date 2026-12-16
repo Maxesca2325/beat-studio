@@ -1,13 +1,16 @@
 // Beat Studio MCP server — Streamable HTTP JSON-RPC, stateless.
 // Auth: static bearer for Lucas (BEAT_STUDIO_MCP_TOKEN) or OAuth 2.1 access tokens for Gemini.
 import { OAUTH_SCOPE, publicOrigin, verifyAccessToken } from '../lib/oauth.js';
-import { GENRES, TRACKS, SCALES, PROGRESSIONS, NOTE_NAMES, newProject, generateBeat, ensureProject, syncMelodicPatterns, projectToMidi, guidelines, traditionsFor, mixPresetsFor, sampleBankFor, applyMixPreset, instrumentsFor, drumKitsFor, loopsFor, transformPianoRoll, editArrangement, setAutomation, createTransition, createVariation, generateCounterMelody, analyzeProject, autoMixCorrect } from '../lib/beat.js';
+import { exportPlan } from '../lib/mastering.js';
+import { GENRES, TRACKS, SCALES, PROGRESSIONS, NOTE_NAMES, newProject, generateBeat, ensureProject, syncMelodicPatterns, projectToMidi, guidelines, traditionsFor, mixPresetsFor, sampleBankFor, applyMixPreset, instrumentsFor, drumKitsFor, loopsFor, transformPianoRoll, editArrangement, setAutomation, createTransition, createVariation, generateCounterMelody, analyzeProject, autoMixCorrect, artDirectionFor } from '../lib/beat.js';
 
 const projectSchema = { type:'object', description:'Projet Beat Studio complet (JSON). Chaque outil le renvoie mis à jour : conserve-le et renvoie-le à l’appel suivant.', additionalProperties:true };
 
 const TOOLS = [
-  { name:'get_beat_guidelines', description:'Contexte musical mondial de Beat Studio : traditions des grands beatmakers (codes drums/808/groove/mélodie/arrangement/mix, anti-amateur), règles par genre/région/tradition/ambiance. À appeler avant de créer un beat. Filtres : genre, region, tradition (ex. us_trap, drill_uk_ny, konpa_gouyad, amapiano, france_rap), mood.',
-    inputSchema:{type:'object',properties:{genre:{type:'string'},region:{type:'string'},tradition:{type:'string'},mood:{type:'string'}}} },
+  { name:'get_beat_guidelines', description:'Contexte musical mondial de Beat Studio, instrumental uniquement (aucune voix produite ; voiceSpace = poche laissée libre pour un interprète futur) : direction artistique (intention émotionnelle, espace voix, hook mémorable, référence sans copie, anti-générique/anti-IA, densité, registre, question/réponse, dramaturgie), traditions des grands beatmakers (codes drums/808/groove/mélodie/arrangement/mix, anti-amateur), règles par genre/région/tradition/ambiance. À appeler avant de créer un beat, intention d’abord. Filtres : genre, region, tradition (ex. us_trap, drill_uk_ny, konpa_gouyad, amapiano, france_rap), mood, intention (triomphe, melancolie, tension_menace, celebration, intimite, nostalgie, urgence, liberation, reve_hypnose, rage_controlee), voiceSpace (grand_ouvert, equilibre, hook_devant, piste_danse, instrumental_plein), hookType (motif_melodique, motif_chantant, signature_rythmique, hook_basse, stab_accords, question_reponse, texture_signature, silence_et_drop).',
+    inputSchema:{type:'object',properties:{genre:{type:'string'},region:{type:'string'},tradition:{type:'string'},mood:{type:'string'},intention:{type:'string',description:'Intention émotionnelle : triomphe, melancolie, tension_menace, celebration, intimite, nostalgie, urgence, liberation, reve_hypnose, rage_controlee (alias FR/EN acceptés).'},voiceSpace:{type:'string',description:'Poche laissée à une voix future : grand_ouvert, equilibre, hook_devant, piste_danse, instrumental_plein.'},hookType:{type:'string',description:'Type de hook : motif_melodique, motif_chantant, signature_rythmique, hook_basse, stab_accords, question_reponse, texture_signature, silence_et_drop.'}}} },
+  { name:'list_art_direction', description:'Direction artistique instrumentale en JSON : intentions émotionnelles, profils d’espace voix (poche pour interprète futur, aucune voix produite), types de hook mémorables, règles densité/registre/question-réponse/dramaturgie/référence sans copie/anti-générique. Filtrable par genre, tradition, mood, intention, voiceSpace, hookType ; une intention explicite n’est jamais écartée par genre/tradition (écart signalé dans notes), valeurs inconnues signalées dans unmatched.',
+    inputSchema:{type:'object',properties:{genre:{type:'string'},tradition:{type:'string'},mood:{type:'string'},intention:{type:'string'},voiceSpace:{type:'string'},hookType:{type:'string'}}} },
   { name:'list_producer_traditions', description:'Liste les traditions de beatmakers du monde intégrées (codes uniquement, aucune imitation), filtrables par genre/région/tradition.',
     inputSchema:{type:'object',properties:{genre:{type:'string'},region:{type:'string'},tradition:{type:'string'}}} },
   { name:'list_sample_bank', description:'Banque de samples vérifiée par licence (CC0/CC BY hébergeables vs local-only vs exclus), filtrable par tradition/hosting/category. Métadonnées seulement : aucun audio hébergé pour l’instant, plan inclus.',
@@ -51,10 +54,12 @@ const TOOLS = [
     inputSchema:{type:'object',properties:{project:projectSchema,track:{type:'string'},vol:{type:'number'},pan:{type:'number'},mute:{type:'boolean'},solo:{type:'boolean'},preset:{type:'string'},filter:{type:'number'},reverb:{type:'number'},delay:{type:'number'},eq:{type:'object'},comp:{type:'object'},sidechain:{type:'object'},reverbSize:{type:'number'},delayTime:{type:'number'},delayFeedback:{type:'number'},instrument:{type:'string'},sample:{type:'object'}},required:['project','track']} },
   { name:'export_midi', description:'Exporte le projet en MIDI multipiste (base64).',
     inputSchema:{type:'object',properties:{project:projectSchema},required:['project']} },
-  { name:'export_wav', description:'Prépare l’export WAV : le rendu audio se fait dans le navigateur Beat Studio (WebAudio) ; renvoie le projet prêt à importer et les instructions exactes.',
-    inputSchema:{type:'object',properties:{project:projectSchema},required:['project']} },
-  { name:'export_stems', description:'Prépare l’export stems WAV par piste : rendu navigateur ; renvoie le projet et les instructions.',
-    inputSchema:{type:'object',properties:{project:projectSchema},required:['project']} },
+  { name:'export_wav', description:'Prépare l’export WAV 44,1 kHz 16 bits masterisé : rendu navigateur Beat Studio (WebAudio), LUFS intégré/true peak mesurés (approx. BS.1770), gain vers la cible streaming du mixPreset + limiteur lookahead, valeurs mesurées affichées. Renvoie le projet prêt à importer, le plan (sampleRate 44100, mp3Preview automatique sur le même master) et les instructions exactes.',
+    inputSchema:{type:'object',properties:{project:projectSchema,sampleRate:{type:'number',enum:[44100],default:44100,description:'Fréquence d’export, fixée à 44100 Hz par défaut.'},mp3Preview:{type:'boolean',default:true,description:'Préparer aussi l’aperçu MP3 automatique (même master) après le WAV.'}},required:['project']} },
+  { name:'export_mp3', description:'Prépare l’export MP3 aperçu 320 kbps 44,1 kHz : même master mesuré LUFS/true peak que le WAV (réutilisé automatiquement après un export WAV), encodeur lamejs chargé à la demande dans un worker isolé du navigateur. Renvoie le projet, le plan (sampleRate 44100, mp3Preview) et les instructions exactes.',
+    inputSchema:{type:'object',properties:{project:projectSchema,sampleRate:{type:'number',enum:[44100],default:44100},mp3Preview:{type:'boolean',default:true}},required:['project']} },
+  { name:'export_stems', description:'Prépare l’export stems WAV 44,1 kHz 16 bits par piste : rendu navigateur sans normalisation loudness ni limiteur master (niveaux relatifs préservés, mute/solo ignorés, reverb/delay inclus, plafond sécurité -1 dBTP). Renvoie le projet, le plan (sampleRate 44100, mp3Preview mix complet seulement) et les instructions.',
+    inputSchema:{type:'object',properties:{project:projectSchema,sampleRate:{type:'number',enum:[44100],default:44100},mp3Preview:{type:'boolean',default:false,description:'Aperçu MP3 du mix complet seulement, pas des stems.'}},required:['project']} },
   { name:'list_projects', description:'MVP stateless : aucun stockage serveur. Les projets vivent côté agent/client (JSON) ou dans le navigateur (localStorage).',
     inputSchema:{type:'object',properties:{}} },
   { name:'get_project', description:'Valide/normalise un projet JSON et le renvoie complet.',
@@ -66,6 +71,7 @@ function jsonResult(obj){return textResult(JSON.stringify(obj))}
 function callTool(name,args={}){
   switch(name){
     case 'get_beat_guidelines': return textResult(guidelines(args));
+    case 'list_art_direction': return jsonResult(artDirectionFor(args));
     case 'list_producer_traditions': return jsonResult(traditionsFor(args));
     case 'list_sample_bank': return jsonResult(sampleBankFor(args));
     case 'list_mix_presets': return jsonResult(mixPresetsFor(args));
@@ -121,11 +127,11 @@ function callTool(name,args={}){
       const p=ensureProject(args.project);const buf=projectToMidi(p);
       return jsonResult({format:'midi',filename:(p.title||'beat').replace(/[^\w-]+/g,'-')+'.mid',mime:'audio/midi',base64:buf.toString('base64'),bytes:buf.length});}
     case 'export_wav':
+    case 'export_mp3':
     case 'export_stems': {
       const p=ensureProject(args.project);
-      return jsonResult({format:name==='export_wav'?'wav':'stems-wav',render:'browser-webaudio',
-        instructions:'Ouvre https://beat-studio-ruddy.vercel.app/, importe ce projet JSON (Import JSON), puis clique Export WAV'+(name==='export_stems'?' / Stems':'')+'. Le rendu navigateur applique compression, limiteur et normalisation anti-clipping.',
-        project:p});}
+      const format=name==='export_wav'?'wav':name==='export_mp3'?'mp3':'stems-wav';
+      return jsonResult({...exportPlan(p,format,args),project:p});}
     case 'list_projects': return jsonResult({storage:'stateless',projects:[],note:'Aucun stockage serveur au MVP : conserve le projet JSON côté agent, ou sauvegarde-le dans le navigateur Beat Studio (localStorage).'});
     case 'get_project': return jsonResult(ensureProject(args.project));
     default: throw new Error('Outil inconnu: '+name);
@@ -174,7 +180,7 @@ export default async function handler(req,res){
       if(method==='initialize'){
         replies.push({jsonrpc:'2.0',id,result:{protocolVersion:params?.protocolVersion||'2025-03-26',
           capabilities:{tools:{}},serverInfo:{name:'beat-studio',version:'1.1.0'},
-          instructions:'Beat Studio : studio instrumental mondial pilotable par agent. Appelle get_beat_guidelines (genre/region/tradition) avant de créer un beat ; traditions = codes des grands beatmakers, jamais imitation. Projet stateless : conserve et renvoie le JSON complet à chaque appel.'}});
+          instructions:'Beat Studio : studio instrumental mondial pilotable par agent, aucune voix produite (voiceSpace = poche laissée libre pour un interprète futur). Appelle get_beat_guidelines (intention/voiceSpace/hookType/genre/region/tradition/mood) avant de créer un beat, intention émotionnelle d’abord ; list_art_direction donne le même contexte en JSON. Traditions et références = codes et paramètres, jamais imitation ni copie. Projet stateless : conserve et renvoie le JSON complet à chaque appel.'}});
       }else if(method==='notifications/initialized'||method?.startsWith('notifications/')){
         // no reply
       }else if(method==='ping'){
